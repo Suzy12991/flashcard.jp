@@ -8,12 +8,17 @@ const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ===== STATE =====
-let selectedIds = new Set(); // Menyimpan ID kosakata yang dipilih
-let selectedVocabData = []; // Menyimpan detail kosakata yang dipilih
+let selectedIds = new Set(); // Menyimpan ID kosakata yang dipilih (untuk ceklis hijau)
+let currentPageData = []; // Menyimpan data khusus untuk halaman yang sedang aktif
 let testQueue = [];
 let testIndex = 0;
 let currentUser = null;
-let searchTimeout = null; // Untuk mencegah spam request ke database
+let searchTimeout = null;
+
+// State Pagination
+let currentPage = 1;
+const ITEMS_PER_PAGE = 20; // Ubah angka ini jika ingin menampilkan lebih banyak per halaman
+let totalSelectedCount = 0;
 
 // ===== DOM ELEMENTS =====
 const views = {
@@ -29,6 +34,11 @@ const searchResultsEl = document.getElementById("search-results");
 const selectedListEl = document.getElementById("selected-list");
 const selectionCountEl = document.getElementById("selection-count");
 
+const paginationControls = document.getElementById("pagination-controls");
+const btnPrevPage = document.getElementById("btn-prev-page");
+const btnNextPage = document.getElementById("btn-next-page");
+const pageInfo = document.getElementById("page-info");
+
 function showView(name) {
   Object.values(views).forEach((v) => {
     if (v) v.classList.add("hidden");
@@ -42,12 +52,14 @@ db.auth.onAuthStateChange(async (event, session) => {
     currentUser = session.user;
     console.log("🔐 User Login:", currentUser.email);
     showView("main");
-    await loadUserSelections();
+    currentPage = 1;
+    await loadUserSelections(currentPage);
   } else {
     console.log("🚪 User Logout");
     currentUser = null;
     selectedIds.clear();
-    selectedVocabData = [];
+    currentPageData = [];
+    totalSelectedCount = 0;
     showView("auth");
   }
 });
@@ -80,59 +92,55 @@ document.getElementById("btn-logout").addEventListener("click", async () => {
   await db.auth.signOut();
 });
 
-// ================= LOAD USER SELECTIONS =================
-async function loadUserSelections() {
+// ================= LOAD DATA & PAGINATION =================
+async function loadUserSelections(page = 1) {
   if (!currentUser) return;
 
-  console.log("⏳ Mengambil pilihan kosakata user...");
-  // Mengambil relasi user_vocabulary dan data vocabulary-nya sekaligus (JOIN)
-  const { data, error } = await db
-    .from("user_vocabulary")
-    .select(
-      `
-      vocabulary_id,
-      vocabulary (id, word, reading, meaning)
-    `
-    )
-    .eq("user_id", currentUser.id);
+  console.log(`⏳ Mengambil pilihan kosakata halaman ${page}...`);
 
-  if (error) {
-    console.error("❌ GAGAL LOAD PILIHAN:", error);
-  } else if (data) {
-    selectedVocabData = data.map((item) => item.vocabulary).filter((v) => v !== null);
-    selectedIds = new Set(selectedVocabData.map((v) => v.id));
+  // 1. Ambil total data & semua ID (untuk sinkronisasi centang hijau di search)
+  const { data: allIdsData, count, error: countError } = await db.from("user_vocabulary").select("vocabulary_id", { count: "exact" }).eq("user_id", currentUser.id);
+
+  if (countError) {
+    console.error("❌ GAGAL LOAD ID PILIHAN:", countError);
+    return;
+  }
+
+  totalSelectedCount = count || 0;
+  selectedIds = new Set(allIdsData.map((item) => item.vocabulary_id));
+
+  // 2. Ambil data hanya untuk halaman yang aktif (Pagination)
+  const from = (page - 1) * ITEMS_PER_PAGE;
+  const to = from + ITEMS_PER_PAGE - 1;
+
+  const { data: pageData, error: pageError } = await db
+    .from("user_vocabulary")
+    .select(`vocabulary (id, word, reading, meaning)`)
+    .eq("user_id", currentUser.id)
+    .order("id", { ascending: false }) // Urutkan dari yang terbaru
+    .range(from, to);
+
+  if (pageError) {
+    console.error("❌ GAGAL LOAD DATA HALAMAN:", pageError);
+  } else {
+    currentPageData = pageData.map((item) => item.vocabulary).filter((v) => v !== null);
     renderSelectedList();
   }
 }
 
-// ================= NAVIGASI =================
-document.getElementById("btn-list").addEventListener("click", () => {
-  searchInput.value = "";
-  searchResultsContainer.classList.add("hidden");
-  renderSelectedList();
-  showView("list");
-});
-
-document.getElementById("btn-test").addEventListener("click", () => {
-  if (selectedIds.size === 0) return alert("Pilih minimal 1 kotoba dulu di List Kotoba ya!");
-  startTest();
-});
-
-document.querySelectorAll("[data-back]").forEach((btn) => {
-  btn.addEventListener("click", () => showView("main"));
-});
-
-// ================= RENDER KOSAKATA TERPILIH =================
+// ================= RENDER LIST (UI) =================
 function renderSelectedList() {
   selectedListEl.innerHTML = "";
 
-  if (selectedVocabData.length === 0) {
+  if (totalSelectedCount === 0) {
     selectedListEl.innerHTML = '<p class="empty-msg">Belum ada kosakata dipilih.<br>Gunakan kolom pencarian di atas.</p>';
     selectionCountEl.textContent = "0 Dipilih";
+    paginationControls.classList.add("hidden");
     return;
   }
 
-  selectedVocabData.forEach((v) => {
+  // Render item untuk halaman ini
+  currentPageData.forEach((v) => {
     const div = document.createElement("div");
     div.className = "vocab-item selected";
     div.innerHTML = `
@@ -143,30 +151,73 @@ function renderSelectedList() {
       <span class="vocab-meaning">${v.meaning || "-"}</span>
     `;
 
-    // Klik untuk menghapus dari daftar pilihan (Deck)
+    // Klik untuk menghapus dari daftar pilihan
     div.addEventListener("click", async () => {
       await db.from("user_vocabulary").delete().match({ user_id: currentUser.id, vocabulary_id: v.id });
 
       selectedIds.delete(v.id);
-      selectedVocabData = selectedVocabData.filter((item) => item.id !== v.id);
 
-      renderSelectedList();
-
-      // Jika kolom search sedang berisi teks, update border hijaunya
-      if (searchInput.value.trim().length > 0) {
-        handleSearch(searchInput.value);
+      // Cek jika halaman ini jadi kosong setelah dihapus, mundurkan halaman
+      if (currentPageData.length === 1 && currentPage > 1) {
+        currentPage--;
       }
+
+      // Reload data
+      await loadUserSelections(currentPage);
+
+      if (searchInput.value.trim().length > 0) handleSearch(searchInput.value);
     });
     selectedListEl.appendChild(div);
   });
-  selectionCountEl.textContent = `${selectedIds.size} Dipilih`;
+
+  // Update UI Teks & Pagination
+  selectionCountEl.textContent = `${totalSelectedCount} Dipilih`;
+
+  const totalPages = Math.ceil(totalSelectedCount / ITEMS_PER_PAGE) || 1;
+  pageInfo.textContent = `${currentPage} / ${totalPages}`;
+
+  if (totalPages > 1) {
+    paginationControls.classList.remove("hidden");
+    btnPrevPage.disabled = currentPage === 1;
+    btnNextPage.disabled = currentPage === totalPages;
+  } else {
+    paginationControls.classList.add("hidden");
+  }
 }
+
+// Event Listener Tombol Pagination
+btnPrevPage.addEventListener("click", () => {
+  if (currentPage > 1) {
+    currentPage--;
+    loadUserSelections(currentPage);
+  }
+});
+
+btnNextPage.addEventListener("click", () => {
+  currentPage++;
+  loadUserSelections(currentPage);
+});
+
+// ================= NAVIGASI =================
+document.getElementById("btn-list").addEventListener("click", () => {
+  searchInput.value = "";
+  searchResultsContainer.classList.add("hidden");
+  showView("list");
+});
+
+document.getElementById("btn-test").addEventListener("click", () => {
+  if (totalSelectedCount === 0) return alert("Pilih minimal 1 kotoba dulu di List Kotoba ya!");
+  startTest();
+});
+
+document.querySelectorAll("[data-back]").forEach((btn) => {
+  btn.addEventListener("click", () => showView("main"));
+});
 
 // ================= SERVER-SIDE SEARCH =================
 searchInput.addEventListener("input", (e) => {
   clearTimeout(searchTimeout);
   const query = e.target.value;
-  // Debounce 300ms: tunggu user berhenti mengetik baru request ke DB
   searchTimeout = setTimeout(() => handleSearch(query), 300);
 });
 
@@ -182,8 +233,7 @@ async function handleSearch(query) {
   searchResultsContainer.classList.remove("hidden");
   searchResultsEl.innerHTML = '<p class="empty-msg">Mencari...</p>';
 
-  // Query pencarian langsung ke database menggunakan ILIKE (Case-Insensitive)
-  const { data: filtered, error } = await db.from("vocabulary").select("*").or(`word.ilike.%${cleanQuery}%,reading.ilike.%${cleanQuery}%,meaning.ilike.%${cleanQuery}%`).limit(50); // Batasi tampil maksimal 50 hasil agar UI tidak lag
+  const { data: filtered, error } = await db.from("vocabulary").select("*").or(`word.ilike.%${cleanQuery}%,reading.ilike.%${cleanQuery}%,meaning.ilike.%${cleanQuery}%`).limit(50);
 
   if (error) {
     console.error("Gagal mencari:", error);
@@ -196,7 +246,7 @@ async function handleSearch(query) {
     return;
   }
 
-  searchResultsEl.innerHTML = ""; // Bersihkan teks "Mencari..."
+  searchResultsEl.innerHTML = "";
 
   filtered.forEach((v) => {
     const isSelected = selectedIds.has(v.id);
@@ -210,21 +260,34 @@ async function handleSearch(query) {
       <span class="vocab-meaning">${v.meaning || "-"}</span>
     `;
 
-    // Klik untuk memilih / membatalkan pilihan
     div.addEventListener("click", async () => {
       if (selectedIds.has(v.id)) {
         // Batal Pilih
         await db.from("user_vocabulary").delete().match({ user_id: currentUser.id, vocabulary_id: v.id });
         selectedIds.delete(v.id);
-        selectedVocabData = selectedVocabData.filter((item) => item.id !== v.id);
+        totalSelectedCount--;
+
+        // Jika user membatalkan pilihan dari halaman yang sedang aktif, reload list
+        if (currentPageData.some((item) => item.id === v.id)) {
+          if (currentPageData.length === 1 && currentPage > 1) currentPage--;
+          await loadUserSelections(currentPage);
+        } else {
+          // Cukup update UI angka & pagination tanpa reload tabel
+          selectionCountEl.textContent = `${totalSelectedCount} Dipilih`;
+          const totalPages = Math.ceil(totalSelectedCount / ITEMS_PER_PAGE) || 1;
+          pageInfo.textContent = `${currentPage} / ${totalPages}`;
+          if (totalSelectedCount === 0) renderSelectedList();
+        }
       } else {
         // Pilih (Simpan ke DB)
         await db.from("user_vocabulary").insert({ user_id: currentUser.id, vocabulary_id: v.id });
         selectedIds.add(v.id);
-        selectedVocabData.push(v);
+        totalSelectedCount++;
+
+        // Reload list dari database untuk memasukkan data baru ke urutan teratas
+        await loadUserSelections(currentPage);
       }
 
-      renderSelectedList();
       // Render ulang hasil search untuk update visual border
       handleSearch(query);
     });
@@ -234,13 +297,26 @@ async function handleSearch(query) {
 }
 
 // ================= TEST / FLASHCARD LOGIC =================
-function startTest() {
-  if (selectedVocabData.length === 0) {
-    alert("Tidak ada kosakata terpilih.");
+async function startTest() {
+  if (totalSelectedCount === 0) return alert("Tidak ada kosakata terpilih.");
+
+  // Ambil SEMUA data yang dipilih langsung dari database saat mau test
+  // (Biar tidak perlu narik 1000 data di background, kita panggil yg dipilih aja)
+  const { data: selected, error } = await db.from("user_vocabulary").select(`vocabulary (id, word, reading, meaning)`).eq("user_id", currentUser.id);
+
+  if (error || !selected) {
+    alert("Gagal memuat data test.");
     return;
   }
 
-  testQueue = shuffle(selectedVocabData.slice());
+  const testData = selected.map((item) => item.vocabulary).filter((v) => v !== null);
+
+  if (testData.length === 0) {
+    alert("Data tidak ditemukan di database.");
+    return;
+  }
+
+  testQueue = shuffle(testData.slice());
   testIndex = 0;
   showView("test");
   renderCard();
