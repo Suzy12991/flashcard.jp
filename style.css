@@ -1,0 +1,541 @@
+@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+JP:wght@500;700;900&family=Plus+Jakarta+Sans:wght@500;700&display=swap");
+
+:root {
+  --bg-dark: #090d14;
+  --bg-panel: #121824;
+  --bg-card: #192232;
+  --bg-card-elevated: #202c40;
+  --border-color: #2c3a52;
+
+  --accent-gold: #fbbf24;
+  --accent-gold-shadow: #b45309;
+  --accent-gold-glow: rgba(251, 191, 36, 0.28);
+
+  --accent-cyan: #22d3ee;
+  --accent-cyan-shadow: #0e7490;
+  --accent-cyan-glow: rgba(34, 211, 238, 0.25);
+
+  --accent-green: #34d399;
+  --accent-green-shadow: #047857;
+  --accent-green-glow: rgba(52, 211, 153, 0.25);
+
+  --accent-pink: #f472b6;
+
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+
+  --pad-app: clamp(14px, 3.5vw, 28px);
+  --radius-app: clamp(14px, 2.5vw, 22px);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", "Noto Sans JP", sans-serif;
+  background-color: var(--bg-dark);
+  background-image: radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.12), transparent 55%), radial-gradient(circle at 85% 90%, rgba(251, 191, 36, 0.08), transparent 45%), linear-gradient(rgba(34, 211, 238, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, clamp(20px, 4vw, 32px) clamp(20px, 4vw, 32px), clamp(20px, 4vw, 32px) clamp(20px, 4vw, 32px);
+  color: var(--text-main);
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(8px, 2.5vw, 24px);
+}
+
+#app {
+  width: 100%;
+  max-width: min(100%, 540px);
+  min-height: min(92dvh, 760px);
+  background: linear-gradient(180deg, rgba(22, 30, 46, 0.96) 0%, rgba(13, 18, 28, 0.98) 100%);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-app);
+  padding: var(--pad-app);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Top arcade bar + subtle scanlines */
+#app::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-gold), var(--accent-green), var(--accent-pink));
+  box-shadow: 0 0 16px var(--accent-cyan-glow);
+  z-index: 2;
+}
+
+#app::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0px, transparent 3px, rgba(255, 255, 255, 0.015) 4px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+#app > * {
+  position: relative;
+  z-index: 3;
+}
+
+.view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#main-view {
+  justify-content: center;
+  position: relative;
+}
+
+/* HUD tag kecil di atas judul main menu */
+#main-view::before {
+  content: "SYS.READY // ARCADE TRAINER";
+  align-self: center;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: clamp(0.65rem, 2.2vw, 0.75rem);
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--accent-cyan);
+  background: rgba(34, 211, 238, 0.1);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+  box-shadow: 0 0 14px var(--accent-cyan-glow);
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ===== TYPOGRAPHY & HEADERS ===== */
+.title {
+  font-family: "Chakra Petch", sans-serif;
+  font-style: italic;
+  font-size: clamp(1.8rem, 6.5vw, 2.6rem);
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: clamp(1px, 0.5vw, 3px);
+  margin-bottom: 8px;
+  line-height: 1.1;
+  background: linear-gradient(180deg, #ffffff 10%, var(--accent-gold) 85%, #d97706 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.65));
+}
+
+h2 {
+  font-family: "Chakra Petch", sans-serif;
+  font-size: clamp(1rem, 3.8vw, 1.3rem);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--accent-cyan);
+  text-shadow: 0 0 12px var(--accent-cyan-glow);
+  white-space: nowrap;
+}
+
+.view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: clamp(12px, 3vw, 20px);
+  padding-bottom: clamp(8px, 2vw, 12px);
+  border-bottom: 2px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+/* ===== GAME TACTILE BUTTONS ===== */
+button {
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  border: none;
+  border-radius: clamp(9px, 2vw, 12px);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.1;
+}
+
+/* Kilau atas ala tombol arcade */
+button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 45%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent);
+  pointer-events: none;
+}
+
+button:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+button:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 transparent !important;
+  filter: brightness(0.96);
+}
+
+.button-row {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 3vw, 16px);
+  margin: clamp(18px, 4.5vw, 28px) 0 clamp(14px, 3.5vw, 22px);
+}
+
+.main-btn {
+  width: 100%;
+  padding: clamp(15px, 4vw, 21px) clamp(16px, 4vw, 24px);
+  font-size: clamp(0.98rem, 3.9vw, 1.2rem);
+  color: #090d14;
+  background: linear-gradient(180deg, #fcd34d 0%, var(--accent-gold) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 0 var(--accent-gold-shadow), 0 10px 22px var(--accent-gold-glow);
+}
+
+.main-btn:nth-child(2) {
+  background: linear-gradient(180deg, #67e8f9 0%, var(--accent-cyan) 100%);
+  box-shadow: 0 6px 0 var(--accent-cyan-shadow), 0 10px 22px var(--accent-cyan-glow);
+}
+
+.primary-btn {
+  padding: clamp(10px, 2.5vw, 13px) clamp(14px, 3.5vw, 20px);
+  font-size: clamp(0.82rem, 3vw, 0.95rem);
+  background: linear-gradient(180deg, #6ee7b7 0%, var(--accent-green) 100%);
+  color: #05251a;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 0 var(--accent-green-shadow), 0 6px 14px var(--accent-green-glow);
+}
+
+.secondary-btn,
+.back-btn,
+.add-btn {
+  padding: clamp(8px, 2vw, 10px) clamp(10px, 2.8vw, 14px);
+  font-size: clamp(0.75rem, 2.6vw, 0.85rem);
+  background: linear-gradient(180deg, var(--bg-card-elevated) 0%, var(--bg-card) 100%);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 0 #070a0f;
+}
+
+.add-btn {
+  color: var(--accent-gold);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.hint {
+  text-align: center;
+  font-size: clamp(0.78rem, 2.8vw, 0.88rem);
+  color: var(--text-muted);
+  background: rgba(15, 23, 42, 0.65);
+  padding: clamp(9px, 2.2vw, 12px) clamp(10px, 3vw, 14px);
+  border-radius: 10px;
+  border: 1px dashed var(--border-color);
+}
+
+/* ===== LIST VIEW (INVENTORY / DECK STYLE) ===== */
+.vocab-list {
+  flex: 1;
+  min-height: 160px;
+  max-height: 55dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 2vw, 10px);
+  padding-right: 4px;
+  margin-bottom: clamp(12px, 3vw, 16px);
+}
+
+.vocab-list::-webkit-scrollbar {
+  width: 6px;
+}
+.vocab-list::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 10px;
+}
+
+.vocab-list > div,
+.vocab-item {
+  background: linear-gradient(90deg, var(--bg-card) 0%, rgba(25, 34, 50, 0.75) 100%);
+  border: 2px solid var(--border-color);
+  border-left: 4px solid var(--accent-cyan);
+  border-radius: 12px;
+  padding: clamp(10px, 2.5vw, 13px) clamp(12px, 3vw, 15px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  font-size: clamp(0.88rem, 3.2vw, 1rem);
+}
+
+.vocab-list > div:hover,
+.vocab-item:hover {
+  border-color: var(--accent-cyan);
+  background: var(--bg-card-elevated);
+  transform: translateX(3px);
+}
+
+.vocab-item.selected,
+.vocab-list > div:has(input:checked) {
+  border-color: var(--accent-gold);
+  border-left-color: var(--accent-gold);
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.14) 0%, rgba(251, 191, 36, 0.04) 100%);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.12);
+}
+
+.list-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: clamp(10px, 2.5vw, 14px);
+  border-top: 2px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+#selection-count {
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  font-size: clamp(0.8rem, 2.8vw, 0.92rem);
+  color: var(--accent-gold);
+  background: rgba(251, 191, 36, 0.14);
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  white-space: nowrap;
+}
+
+/* ===== TEST VIEW (TRADING CARD / BATTLE ARENA) ===== */
+.progress {
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  font-size: clamp(0.75rem, 2.6vw, 0.9rem);
+  background: rgba(34, 211, 238, 0.1);
+  color: var(--accent-cyan);
+  padding: 5px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--accent-cyan);
+  box-shadow: 0 0 10px var(--accent-cyan-glow);
+  white-space: nowrap;
+}
+
+.flashcard-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  perspective: 1000px;
+  margin: clamp(10px, 2.5vw, 18px) 0 clamp(14px, 3vw, 22px);
+  min-height: 0;
+}
+
+.flashcard {
+  width: 100%;
+  background: radial-gradient(circle at 50% 25%, rgba(34, 211, 238, 0.12), transparent 65%), linear-gradient(155deg, #243047 0%, #161d2b 55%, #0f141f 100%);
+  border: 2px solid #3c4f70;
+  border-radius: clamp(14px, 3vw, 20px);
+  min-height: clamp(200px, 35dvh, 290px);
+  padding: clamp(22px, 5vw, 34px) clamp(14px, 4vw, 24px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(34, 211, 238, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  animation: cardPop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* Frame dalam kartu ala trading card */
+.flashcard::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  border-radius: clamp(10px, 2.2vw, 15px);
+  pointer-events: none;
+}
+
+.flashcard::after {
+  content: "★ SR KOTOBA";
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-family: "Chakra Petch", sans-serif;
+  font-weight: 700;
+  font-size: clamp(0.6rem, 1.9vw, 0.72rem);
+  letter-spacing: 1.5px;
+  color: var(--accent-gold);
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.card-word {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: clamp(2.4rem, 11vw, 4rem);
+  font-weight: 900;
+  color: #ffffff;
+  margin-bottom: 6px;
+  line-height: 1.2;
+  word-break: break-word;
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), 0 0 20px rgba(255, 255, 255, 0.08);
+}
+
+.card-reading {
+  font-family: "Noto Sans JP", sans-serif;
+  font-size: clamp(1rem, 4.2vw, 1.3rem);
+  font-weight: 700;
+  color: var(--accent-cyan);
+  margin-bottom: clamp(10px, 2.5vw, 16px);
+  letter-spacing: 0.5px;
+  word-break: break-word;
+}
+
+.card-meaning {
+  margin-top: 6px;
+  padding: clamp(8px, 2vw, 11px) clamp(16px, 4vw, 22px);
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.22) 0%, rgba(16, 185, 129, 0.12) 100%);
+  border: 1px solid var(--accent-green);
+  border-radius: 10px;
+  box-shadow: 0 0 16px var(--accent-green-glow);
+  color: #a7f3d0;
+  font-size: clamp(1rem, 4.2vw, 1.3rem);
+  font-weight: 700;
+  word-break: break-word;
+  animation: revealFade 0.2s ease-out;
+}
+
+.test-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: clamp(6px, 2vw, 10px);
+  flex-shrink: 0;
+}
+
+/* ===== ADD CUSTOM FORM ===== */
+.add-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2.5vw, 14px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.add-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: clamp(0.78rem, 2.8vw, 0.88rem);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.add-form input {
+  background: #090e17;
+  border: 2px solid var(--border-color);
+  border-radius: 10px;
+  padding: clamp(9px, 2.4vw, 12px);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: clamp(0.9rem, 3.2vw, 1rem);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.add-form input:focus {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 3px var(--accent-cyan-glow);
+}
+
+.form-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(8px, 2.5vw, 12px);
+  margin-top: 6px;
+}
+
+/* ===== BREAKPOINTS KHUSUS ===== */
+@media (max-width: 360px) {
+  .view-header {
+    flex-wrap: wrap;
+  }
+
+  .test-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #btn-reveal {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+
+@media (min-width: 768px) {
+  #app {
+    max-width: 600px;
+    min-height: 640px;
+  }
+
+  .button-row {
+    flex-direction: row;
+  }
+
+  .main-btn {
+    flex-direction: column;
+    min-height: 110px;
+  }
+}
+
+/* ===== ANIMATIONS ===== */
+@keyframes cardPop {
+  0% {
+    transform: scale(0.94) translateY(6px);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes revealFade {
+  0% {
+    transform: translateY(6px) scale(0.98);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
