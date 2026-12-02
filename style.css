@@ -539,3 +539,16 @@ button:active {
     opacity: 1;
   }
 }
+
+.pagination-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+.pagination-controls button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
