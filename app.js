@@ -8,11 +8,12 @@ const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ===== STATE =====
-let allVocab = [];
-let selectedIds = new Set();
+let selectedIds = new Set(); // Menyimpan ID kosakata yang dipilih
+let selectedVocabData = []; // Menyimpan detail kosakata yang dipilih
 let testQueue = [];
 let testIndex = 0;
 let currentUser = null;
+let searchTimeout = null; // Untuk mencegah spam request ke database
 
 // ===== DOM ELEMENTS =====
 const views = {
@@ -29,70 +30,77 @@ const selectedListEl = document.getElementById("selected-list");
 const selectionCountEl = document.getElementById("selection-count");
 
 function showView(name) {
-  Object.values(views).forEach((v) => v.classList.add("hidden"));
+  Object.values(views).forEach((v) => {
+    if (v) v.classList.add("hidden");
+  });
   if (views[name]) views[name].classList.remove("hidden");
 }
 
 // ================= AUTHENTICATION =================
-db.auth.onAuthStateChange((event, session) => {
+db.auth.onAuthStateChange(async (event, session) => {
   if (session) {
     currentUser = session.user;
+    console.log("🔐 User Login:", currentUser.email);
     showView("main");
-    loadVocab(); // Load semua kosakata
-    loadUserSelections(); // Load pilihan user dari DB
+    await loadUserSelections();
   } else {
+    console.log("🚪 User Logout");
     currentUser = null;
-    allVocab = [];
     selectedIds.clear();
+    selectedVocabData = [];
     showView("auth");
   }
 });
 
-// Login
 document.getElementById("btn-login").addEventListener("click", async () => {
   const email = document.getElementById("auth-email").value;
   const password = document.getElementById("auth-password").value;
   const msg = document.getElementById("auth-message");
-
   msg.textContent = "Loading...";
   const { error } = await db.auth.signInWithPassword({ email, password });
-
   if (error) msg.textContent = "Error: " + error.message;
-  else msg.textContent = "";
+  else {
+    msg.textContent = "";
+    document.getElementById("auth-email").value = "";
+    document.getElementById("auth-password").value = "";
+  }
 });
 
-// Register
 document.getElementById("btn-register").addEventListener("click", async () => {
   const email = document.getElementById("auth-email").value;
   const password = document.getElementById("auth-password").value;
   const msg = document.getElementById("auth-message");
-
   msg.textContent = "Mendaftarkan...";
   const { error } = await db.auth.signUp({ email, password });
-
   if (error) msg.textContent = "Error: " + error.message;
-  else msg.textContent = "Cek email kamu untuk verifikasi (jika diaktifkan). Atau langsung login.";
+  else msg.textContent = "Cek email kamu untuk verifikasi. Atau langsung login.";
 });
 
-// Logout
 document.getElementById("btn-logout").addEventListener("click", async () => {
   await db.auth.signOut();
 });
 
-// ================= LOAD DATA =================
-async function loadVocab() {
-  const { data, error } = await db.from("vocabulary").select("*").order("id", { ascending: true });
-  if (!error) allVocab = data || [];
-}
-
+// ================= LOAD USER SELECTIONS =================
 async function loadUserSelections() {
   if (!currentUser) return;
 
-  // Ambil daftar vocabulary_id yang dipilih oleh user ini
-  const { data, error } = await db.from("user_vocabulary").select("vocabulary_id").eq("user_id", currentUser.id);
+  console.log("⏳ Mengambil pilihan kosakata user...");
+  // Mengambil relasi user_vocabulary dan data vocabulary-nya sekaligus (JOIN)
+  const { data, error } = await db
+    .from("user_vocabulary")
+    .select(
+      `
+      vocabulary_id,
+      vocabulary (id, word, reading, meaning)
+    `
+    )
+    .eq("user_id", currentUser.id);
 
-  if (!error && data) {
-    selectedIds = new Set(data.map((item) => item.vocabulary_id));
+  if (error) {
+    console.error("❌ GAGAL LOAD PILIHAN:", error);
+  } else if (data) {
+    selectedVocabData = data.map((item) => item.vocabulary).filter((v) => v !== null);
+    selectedIds = new Set(selectedVocabData.map((v) => v.id));
     renderSelectedList();
   }
 }
@@ -106,10 +114,7 @@ document.getElementById("btn-list").addEventListener("click", () => {
 });
 
 document.getElementById("btn-test").addEventListener("click", () => {
-  if (selectedIds.size === 0) {
-    alert("Pilih minimal 1 kotoba dulu di List Kotoba ya!");
-    return;
-  }
+  if (selectedIds.size === 0) return alert("Pilih minimal 1 kotoba dulu di List Kotoba ya!");
   startTest();
 });
 
@@ -117,43 +122,55 @@ document.querySelectorAll("[data-back]").forEach((btn) => {
   btn.addEventListener("click", () => showView("main"));
 });
 
-// ================= RENDER LIST & SEARCH =================
+// ================= RENDER KOSAKATA TERPILIH =================
 function renderSelectedList() {
   selectedListEl.innerHTML = "";
-  const selectedVocab = allVocab.filter((v) => selectedIds.has(v.id));
 
-  if (selectedVocab.length === 0) {
+  if (selectedVocabData.length === 0) {
     selectedListEl.innerHTML = '<p class="empty-msg">Belum ada kosakata dipilih.<br>Gunakan kolom pencarian di atas.</p>';
     selectionCountEl.textContent = "0 Dipilih";
     return;
   }
 
-  selectedVocab.forEach((v) => {
+  selectedVocabData.forEach((v) => {
     const div = document.createElement("div");
     div.className = "vocab-item selected";
     div.innerHTML = `
       <div class="vocab-info">
-        <span class="v-word">${v.word || v.reading}</span>
-        <span class="v-reading">${v.word ? v.reading : ""}</span>
+        <span class="v-word">${v.word || v.reading || "-"}</span>
+        <span class="v-reading">${v.word ? v.reading || "" : ""}</span>
       </div>
       <span class="vocab-meaning">${v.meaning || "-"}</span>
     `;
 
+    // Klik untuk menghapus dari daftar pilihan (Deck)
     div.addEventListener("click", async () => {
-      // Hapus dari DB
       await db.from("user_vocabulary").delete().match({ user_id: currentUser.id, vocabulary_id: v.id });
+
       selectedIds.delete(v.id);
+      selectedVocabData = selectedVocabData.filter((item) => item.id !== v.id);
+
       renderSelectedList();
-      if (searchInput.value.trim().length > 0) handleSearch(searchInput.value);
+
+      // Jika kolom search sedang berisi teks, update border hijaunya
+      if (searchInput.value.trim().length > 0) {
+        handleSearch(searchInput.value);
+      }
     });
     selectedListEl.appendChild(div);
   });
   selectionCountEl.textContent = `${selectedIds.size} Dipilih`;
 }
 
-searchInput.addEventListener("input", (e) => handleSearch(e.target.value));
+// ================= SERVER-SIDE SEARCH =================
+searchInput.addEventListener("input", (e) => {
+  clearTimeout(searchTimeout);
+  const query = e.target.value;
+  // Debounce 300ms: tunggu user berhenti mengetik baru request ke DB
+  searchTimeout = setTimeout(() => handleSearch(query), 300);
+});
 
-function handleSearch(query) {
+async function handleSearch(query) {
   const cleanQuery = query.toLowerCase().trim();
   searchResultsEl.innerHTML = "";
 
@@ -163,12 +180,23 @@ function handleSearch(query) {
   }
 
   searchResultsContainer.classList.remove("hidden");
-  const filtered = allVocab.filter((v) => (v.word && v.word.toLowerCase().includes(cleanQuery)) || (v.reading && v.reading.toLowerCase().includes(cleanQuery)) || (v.meaning && v.meaning.toLowerCase().includes(cleanQuery)));
+  searchResultsEl.innerHTML = '<p class="empty-msg">Mencari...</p>';
+
+  // Query pencarian langsung ke database menggunakan ILIKE (Case-Insensitive)
+  const { data: filtered, error } = await db.from("vocabulary").select("*").or(`word.ilike.%${cleanQuery}%,reading.ilike.%${cleanQuery}%,meaning.ilike.%${cleanQuery}%`).limit(50); // Batasi tampil maksimal 50 hasil agar UI tidak lag
+
+  if (error) {
+    console.error("Gagal mencari:", error);
+    searchResultsEl.innerHTML = '<p class="empty-msg">Terjadi kesalahan sistem.</p>';
+    return;
+  }
 
   if (filtered.length === 0) {
     searchResultsEl.innerHTML = '<p class="empty-msg">Kosakata tidak ditemukan.</p>';
     return;
   }
+
+  searchResultsEl.innerHTML = ""; // Bersihkan teks "Mencari..."
 
   filtered.forEach((v) => {
     const isSelected = selectedIds.has(v.id);
@@ -176,23 +204,28 @@ function handleSearch(query) {
     div.className = "vocab-item" + (isSelected ? " selected" : "");
     div.innerHTML = `
       <div class="vocab-info">
-        <span class="v-word">${v.word || v.reading}</span>
-        <span class="v-reading">${v.word ? v.reading : ""}</span>
+        <span class="v-word">${v.word || v.reading || "-"}</span>
+        <span class="v-reading">${v.word ? v.reading || "" : ""}</span>
       </div>
       <span class="vocab-meaning">${v.meaning || "-"}</span>
     `;
 
+    // Klik untuk memilih / membatalkan pilihan
     div.addEventListener("click", async () => {
       if (selectedIds.has(v.id)) {
-        // Jika sudah dipilih, hapus dari DB dan lokal
+        // Batal Pilih
         await db.from("user_vocabulary").delete().match({ user_id: currentUser.id, vocabulary_id: v.id });
         selectedIds.delete(v.id);
+        selectedVocabData = selectedVocabData.filter((item) => item.id !== v.id);
       } else {
-        // Jika belum, simpan ke DB dan lokal
+        // Pilih (Simpan ke DB)
         await db.from("user_vocabulary").insert({ user_id: currentUser.id, vocabulary_id: v.id });
         selectedIds.add(v.id);
+        selectedVocabData.push(v);
       }
+
       renderSelectedList();
+      // Render ulang hasil search untuk update visual border
       handleSearch(query);
     });
 
@@ -201,19 +234,13 @@ function handleSearch(query) {
 }
 
 // ================= TEST / FLASHCARD LOGIC =================
-document.getElementById("btn-start-test").addEventListener("click", () => {
-  if (selectedIds.size === 0) return alert("Pilih minimal 1 kotoba dulu.");
-  startTest();
-});
-
 function startTest() {
-  const selected = allVocab.filter((v) => selectedIds.has(v.id));
-  if (selected.length === 0) {
+  if (selectedVocabData.length === 0) {
     alert("Tidak ada kosakata terpilih.");
     return;
   }
 
-  testQueue = shuffle(selected.slice());
+  testQueue = shuffle(selectedVocabData.slice());
   testIndex = 0;
   showView("test");
   renderCard();
@@ -236,7 +263,7 @@ function renderCard() {
 
   const readingEl = document.getElementById("card-reading");
   readingEl.textContent = hasKanji ? card.reading : "";
-  readingEl.classList.add("hidden"); // Sembunyikan hiragana
+  readingEl.classList.add("hidden");
 
   const meaningEl = document.getElementById("card-meaning");
   meaningEl.textContent = card.meaning || "";
@@ -248,7 +275,6 @@ function renderCard() {
 document.getElementById("btn-reveal").addEventListener("click", () => {
   const readingEl = document.getElementById("card-reading");
   const meaningEl = document.getElementById("card-meaning");
-
   meaningEl.classList.toggle("hidden");
   if (readingEl.textContent.trim() !== "") readingEl.classList.toggle("hidden");
 });
